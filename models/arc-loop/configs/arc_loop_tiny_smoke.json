@@ -1,0 +1,18 @@
+{
+  "vocab_size": 4096,
+  "d_model": 128,
+  "n_heads": 4,
+  "n_kv_heads": 2,
+  "ffn_hidden": 384,
+  "n_prelude": 1,
+  "n_core": 2,
+  "n_coda": 1,
+  "n_loops": 3,
+  "bptt_steps": 3,
+  "use_loop_adapter": true,
+  "loss_mode": "ouro",
+  "exit_kl_beta": 0.05,
+  "max_seq_len": 128,
+  "rope_base": 100000.0,
+  "tie_embeddings": true
+}

@@ -1,0 +1,4 @@
+{"dataset": "HuggingFaceTB/finemath", "text_field": "text", "config": "finemath-4plus", "weight": 0.35}
+{"dataset": "HuggingFaceTB/smollm-corpus", "text_field": "text", "config": "cosmopedia-v2", "weight": 0.25}
+{"dataset": "codeparrot/codeparrot-clean", "text_field": "content", "weight": 0.2}
+{"dataset": "HuggingFaceFW/fineweb-edu", "text_field": "text", "config": "default", "weight": 0.2}
