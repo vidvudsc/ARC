@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -22,7 +23,11 @@ def main():
     parser.add_argument("--max_tokens", type=int, default=100000000)
     parser.add_argument("--split", choices=["all", "train", "val"], default="all")
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--log_every", type=int, default=10000000,
+                        help="Report progress every N tokens (0 disables)")
     a = parser.parse_args()
+    if a.log_every < 0:
+        parser.error("--log_every must be nonnegative")
     a.out.mkdir(parents=True, exist_ok=True)
     if any(a.out.iterdir()) or min(a.max_tokens, a.shard_tokens) < 1:
         parser.error("Provide an empty output directory and positive token limits")
@@ -44,6 +49,8 @@ def main():
         shards.append({"file": name, "tokens": len(buf)})
         buf.clear()
 
+    started = time.monotonic()
+    next_log = a.log_every
     for doc in texts:
         if a.split != "all":
             held_out = (
@@ -66,6 +73,15 @@ def main():
             offset += len(chunk)
             if len(buf) == a.shard_tokens:
                 flush()
+        if a.log_every and (count >= next_log or count == a.max_tokens):
+            elapsed = max(time.monotonic() - started, 1e-9)
+            rate = count / elapsed
+            print(
+                f"sharded={count:,}/{a.max_tokens:,} tokens ({100 * count / a.max_tokens:.1f}%) "
+                f"elapsed={elapsed:.1f}s rate={rate:,.0f} tok/s eta={(a.max_tokens - count) / rate:.1f}s",
+                flush=True,
+            )
+            next_log = (count // a.log_every + 1) * a.log_every
         if count == a.max_tokens:
             break
     if buf:

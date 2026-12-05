@@ -40,6 +40,7 @@ def tiny(**overrides):
     [
         ("arc_flat_40m", 50365312, 20),
         ("arc_loop_40m", 48253953, 26),
+        ("arc_loop_40m_last", 48253440, 26),
         ("arc_loop_135m", 127056641, 44),
     ],
 )
