@@ -1,6 +1,8 @@
 import argparse
 import hashlib
 import json
+import os
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -78,3 +80,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+    # Bypass PyArrow streaming thread teardown after all shard files are closed.
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(0)
