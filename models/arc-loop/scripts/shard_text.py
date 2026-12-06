@@ -4,6 +4,7 @@ import json
 import os
 import sys
 import time
+from array import array
 from pathlib import Path
 
 import numpy as np
@@ -39,7 +40,7 @@ def main():
                 yield json.loads(line)["text"]
 
     texts = local() if a.source_jsonl else mixture_text(a.mix, a.seed)
-    buf = []
+    buf = array("H")
     shards = []
     count = 0
 
@@ -47,7 +48,7 @@ def main():
         name = f"shard-{len(shards):06d}.bin"
         np.asarray(buf, dtype="<u2").tofile(a.out / name)
         shards.append({"file": name, "tokens": len(buf)})
-        buf.clear()
+        del buf[:]
 
     started = time.monotonic()
     next_log = a.log_every

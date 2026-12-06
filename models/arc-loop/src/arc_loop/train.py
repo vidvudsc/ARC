@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+import random
 from contextlib import nullcontext
 from pathlib import Path
 
@@ -14,6 +15,22 @@ from .data import PackedMemmapDataset, split_inputs_labels
 from .model import ArcLoopModel
 from .optim import HybridOptimizer
 from .schedule import wsd_scale
+
+
+def parse_loop_counts(value):
+    try:
+        counts = tuple(int(item) for item in value.split(","))
+    except ValueError:
+        raise argparse.ArgumentTypeError("Expected comma-separated positive integers") from None
+    if min(counts) < 1:
+        raise argparse.ArgumentTypeError("Loop counts must be positive")
+    return counts
+
+
+def sample_depth(counts, seed, micro_index):
+    if len(counts) == 1:
+        return counts[0]
+    return random.Random(seed ^ (micro_index * 0x9E3779B97F4A7C15)).choice(counts)
 
 
 def arguments():
@@ -56,6 +73,7 @@ def arguments():
     p.add_argument(
         "--decay_style", choices=["linear", "cosine", "1-sqrt"], default="linear"
     )
+    p.add_argument("--train_loops", type=parse_loop_counts)
     p.add_argument("--teacher_model")
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     return p.parse_args()
@@ -87,6 +105,10 @@ class EpochSampler:
 def main():
     a = arguments()
     c = load_config(a.config)
+    depths = a.train_loops or (c.n_loops,)
+    if c.flat and any(k != 1 for k in depths):
+        raise ValueError("Flat models require --train_loops 1")
+    depth_count = len(set(depths))
     if a.dry_run:
         print(
             f"unique_params={c.parameter_count()} effective_layers={c.effective_layers()} training_flops_per_token={c.training_flops_per_token(a.seq_len)}"
@@ -132,6 +154,9 @@ def main():
         if a.cooldown_only:
             start = ck["metadata"].get("cooldown_start", tokens)
         del ck
+    if a.compile and depth_count > 1:
+        config = torch._dynamo.config
+        config.cache_size_limit = max(config.cache_size_limit, depth_count * 4 + 8)
     model = torch.compile(raw) if a.compile else raw
     if world > 1:
         model = DistributedDataParallel(
@@ -181,7 +206,9 @@ def main():
         opt.zero_grad()
         step_loss = torch.zeros((), device=device)
         for micro in range(a.grad_accum):
-            global_batch = (step * a.grad_accum + micro) * world + rank
+            micro_index = step * a.grad_accum + micro
+            k = sample_depth(depths, a.seed, micro_index)
+            global_batch = micro_index * world + rank
             x, y = batch(
                 train, sampler.indices(global_batch * a.batch_size, a.batch_size)
             )
@@ -191,7 +218,7 @@ def main():
                 else nullcontext()
             ):
                 with amp():
-                    output = model(x, y, eos_id=a.eos_id)
+                    output = model(x, y, eos_id=a.eos_id, n_loops=k)
                     loss = (
                         teacher.blend(x, y, output, a.eos_id)
                         if teacher
@@ -211,7 +238,8 @@ def main():
             step_loss /= world
         if rank == 0:
             print(
-                f"step={step} tokens={tokens} loss={step_loss.item():.4f} lr_scale={scale:.5f}",
+                f"step={step} tokens={tokens} loss={step_loss.item():.4f} lr_scale={scale:.5f}"
+                + (f" k={k}" if depth_count > 1 else ""),
                 flush=True,
             )
             if validate:
@@ -223,7 +251,7 @@ def main():
                         gen = torch.Generator().manual_seed(a.seed + i)
                         ids = torch.randint(len(val), (a.batch_size,), generator=gen)
                         x, y = batch(val, ids)
-                        o = raw(x, y, eos_id=a.eos_id, return_all_loops=True)
+                        o = raw(x, y, eos_id=a.eos_id, n_loops=c.n_loops, return_all_loops=True)
                         values = [o.loss, *o.per_loop_losses]
                         if o.mean_exit_step is not None:
                             values.append(o.mean_exit_step)

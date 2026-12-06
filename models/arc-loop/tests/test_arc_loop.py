@@ -41,6 +41,7 @@ def tiny(**overrides):
         ("arc_flat_40m", 50365312, 20),
         ("arc_loop_40m", 48253953, 26),
         ("arc_loop_40m_last", 48253440, 26),
+        ("arc_loop_110m", 103100288, 52),
         ("arc_loop_135m", 127056641, 44),
     ],
 )
@@ -244,9 +245,9 @@ def test_cli(tmp_path):
     first = out / "step-000000005.pt"
     second = out / "step-000000008.pt"
     last = out / "step-000000011.pt"
-    run(*base, "--max_steps", 5)
-    run(*base, "--resume", first, "--max_steps", 8)
-    result = run(*base, "--resume", second, "--cooldown_only", "--total_tokens", 48)
+    run(*base, "--train_loops", "1,2,3", "--max_steps", 5)
+    run(*base, "--train_loops", "1,2,3", "--resume", first, "--max_steps", 8)
+    result = run(*base, "--train_loops", "2,3,4,5", "--resume", second, "--cooldown_only", "--total_tokens", 48)
     assert "mean_exit=" in result and "lr_scale=0.10000" in result
     ck = load_checkpoint(last)
     assert ck["tokens_seen"] == 176 and ck["metadata"]["cooldown_start"] == 128
@@ -361,3 +362,32 @@ def test_teacher_blend(monkeypatch):
     assert torch.count_nonzero(out.final_logits.grad[y == -100]) == 0
     assert student.lm_head.weight.grad.isfinite().all()
     assert student.lm_head.weight.grad.abs().sum() > 0
+
+
+def test_sampling_after_resume():
+    from arc_loop.train import parse_loop_counts, sample_depth
+
+    depths = parse_loop_counts("1,2,3,4")
+    def sequence(start):
+        return [sample_depth(depths, 42, step * 3 + micro)
+                for step in range(start, 10) for micro in range(3)]
+
+    full = sequence(0)
+    assert set(full) == set(depths)
+    assert sequence(4) == full[12:]
+
+
+@pytest.mark.parametrize("depth", [1, 2, 5, 6])
+@pytest.mark.parametrize("mode", ["last", "ouro"])
+def test_sampled_depth_gradients(depth, mode):
+    model = ArcLoopModel(tiny(loss_mode=mode, bptt_steps=4))
+    x = torch.randint(96, (1, 8))
+    tracked = []
+    model.core_blocks[-1].register_forward_hook(
+        lambda module, args, output: tracked.append(output.requires_grad)
+    )
+    out = model(x, x, n_loops=depth)
+    assert tracked == [i >= depth - 4 for i in range(depth)]
+    assert out.loss.isfinite()
+    out.loss.backward()
+    assert all(p.grad is not None and p.grad.isfinite().all() for p in model.parameters())

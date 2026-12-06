@@ -6,6 +6,7 @@ Arc-Loop is a text-only causal Transformer. A prelude encodes the prompt once. E
 |---|---:|---|---:|---:|
 | arc_flat_40m | 50,365,312 | 0 / 20 / 0 | 1 | 20 |
 | arc_loop_40m | 48,253,953 | 1 / 6 / 1 | 4 | 26 |
+| arc_loop_110m | 103,100,288 | 2 / 12 / 2 | sampled (4 at eval) | 52 |
 | arc_loop_135m | 127,056,641 | 2 / 10 / 2 | 4 | 44 |
 | arc_loop_tiny_smoke | 1,346,305 | 1 / 2 / 1 | 3 | 8 |
 
@@ -41,6 +42,14 @@ python scripts/infer.py --checkpoint "$CKPT" --prompt "A prime number" --n_loops
 Evaluation uses final-readout cross-entropy and perplexity at each depth. For a flat checkpoint pass `--loops 1`. Adaptive generation stops when cumulative exit probability at the newest position reaches the threshold. Generation recomputes the context for each new token.
 
 Optional online distillation uses `--teacher_model HuggingFaceTB/SmolLM2-1.7B` with the shared SmolLM2 tokenizer. The frozen teacher processes the whole packed batch in one forward pass, so its predictions can use context across document boundaries. The KL term uses distributions renormalized over the teacher’s top-K tokens. KL excludes positions with ignored labels. Allow memory for the full batch of teacher logits.
+
+## Single-GPU 110M run
+
+1. On a CPU pod, mount a 50 GB volume at `/workspace`, install `.[online]` and run `bash runpod/prep_20usd_110m.sh`.
+2. Attach the volume to an H100 pod, run `bash runpod/install_pod_deps.sh`, then `bash runpod/run_20usd_110m.sh`. For a 4090, start with `BATCH_SIZE=4 GRAD_ACCUM=32`.
+3. Download the latest cooldown checkpoint, depth sweep and generation logs from `/workspace/arc_loop_runs/110m/`. Size the targets to measured throughput and your rental budget as described in the [RunPod guide](runpod/README.md#single-gpu-110m-run).
+
+The tied embedding accounts for 31,457,280 parameters (30.5%). The final-state path reaches 76 layers at six loops. Each micro-step samples uniformly from `--train_loops` using the seed and absolute micro-step. Omitting the flag uses the configured depth. Validation always reports all readouts through the configured depth.
 
 ## RunPod workflow
 
