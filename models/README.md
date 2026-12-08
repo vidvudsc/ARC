@@ -6,9 +6,10 @@ This directory contains the current Arc model variants.
 
 | Variant | Folder | Size | Why It Exists |
 |---|---|---:|---|
+| **Arc-Loop-110M** | `arc-loop/` | **103.1M params** | Modern recurrent-depth (looped) Transformer — 6.04B tokens + ChatML SFT (`$17.08`), beats GPT-2 Small |
 | Arc-Pico-VL v0.1 | `arc-pico/` | ~15M params | Proves the full text+image workflow cheaply |
 | Arc-Mini-VL v0.1 | `arc-mini/` | ~50M params | Tests whether a low-budget model can learn useful language and image grounding |
-| Arc-124M-VL v0.3 | `arc-124m-vl/` | ~124M params | Main project target |
+| Arc-124M-VL v0.3 | `arc-124m-vl/` | ~124M params | Main multimodal target |
 
 ## How To Choose
 
