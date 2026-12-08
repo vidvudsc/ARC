@@ -156,8 +156,14 @@ def main():
     budget = a.max_tokens or a.epochs * sum(w.shape[1] for w in train)
     warmup = int(budget * a.warmup_ratio)
     opt = HybridOptimizer(model, "adamw", lr=a.lr, weight_decay=a.weight_decay)
+    if a.compile:
+        torch._dynamo.config.cache_size_limit = max(
+            64, torch._dynamo.config.cache_size_limit
+        )
     net = torch.compile(model) if a.compile else model
     eval_depths = [1, 2, 3, 4] + ([6] if 6 in depths else [])
+    if val and a.eval_every:
+        print(f"step=0 val_loss={evaluate(model, val, eval_depths, chat, a)}", flush=True)
     step = tokens = 0
     while tokens < budget:
         stream = batches(train, a.batch_size, rng)
@@ -208,7 +214,7 @@ def main():
             )
             if val and a.eval_every and step % a.eval_every == 0:
                 print(
-                    f"val_loss={evaluate(net, val, eval_depths, chat, a)}", flush=True
+                    f"val_loss={evaluate(model, val, eval_depths, chat, a)}", flush=True
                 )
             if a.save_every and step % a.save_every == 0:
                 save_checkpoint(
@@ -216,6 +222,8 @@ def main():
                 )
     if not step:
         p.error("Token budget ended before any assistant targets")
+    if val and a.eval_every and step % a.eval_every != 0:
+        print(f"final val_loss={evaluate(model, val, eval_depths, chat, a)}", flush=True)
     save_checkpoint(a.out_dir / "final.pt", model, opt, step, tokens)
 
 
