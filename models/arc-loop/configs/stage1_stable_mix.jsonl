@@ -1,0 +1,4 @@
+{"dataset": "HuggingFaceFW/fineweb-edu", "text_field": "text", "config": "default", "weight": 0.45}
+{"dataset": "HuggingFaceFW/dclm_100BT-shuffled", "text_field": "text", "config": "default", "weight": 0.25}
+{"dataset": "codeparrot/codeparrot-clean", "text_field": "content", "weight": 0.15}
+{"dataset": "HuggingFaceTB/finemath", "text_field": "text", "config": "finemath-4plus", "weight": 0.15}

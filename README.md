@@ -1,30 +1,25 @@
 # Arc Model Family
 
-Arc is a small from-scratch multimodal model family. The repo now keeps the three current variants side by side:
+Arc is a small from-scratch model family. The repo keeps the four current variants side by side, led by **`arc-loop`** — our recurrent-depth ("looped") Transformer pretrained on 6.04B tokens for `$17.08` that beats GPT-2 Small (124M) on standard 0-shot benchmarks:
 
 ```text
 models/
-  arc-pico/      ~15M parameter cheap pipeline proof
+  arc-loop/      103.1M recurrent-depth (looped) LLM — 6.04B tokens, beats GPT-2 Small ($17.08)
+  arc-pico/      ~15M parameter cheap multimodal pipeline proof
   arc-mini/      ~50M parameter low-budget capability experiment
-  arc-124m-vl/   ~124M parameter main target model
+  arc-124m-vl/   ~124M parameter multimodal target model
 ```
 
-The goal is not to build an assistant yet. These models are pretrained base models for:
-
-```text
-text input       -> next-token prediction
-image + text     -> caption-style continuation
-```
-
-They are not expected to do reliable instruction following, OCR, chart reading, document understanding, tool use, or long reasoning.
+> **Featured:** See [models/arc-loop/README.md](models/arc-loop/README.md) for the interactive Mermaid architecture visualizer, 6.0B training & WSD cooldown loss charts, `K=1..12` (148 effective layers) extrapolation sweep, and full 10-row 0-shot benchmark scoreboard vs. GPT-2 Small and SmolLM2-135M.
 
 ## Models
 
 | Model | Folder | Parameters | Context | Main Purpose |
 |---|---:|---:|---:|---|
-| Arc-Pico-VL v0.1 | `models/arc-pico` | ~15M | 512 | Cheapest end-to-end pipeline test |
+| **Arc-Loop-110M** *(NEW)* | `models/arc-loop` | **103.1M** | **2048** | Recurrent-depth LLM (52–148 eff. layers), 6.04B tokens + ChatML SFT — beats GPT-2 Small |
+| Arc-Pico-VL v0.1 | `models/arc-pico` | ~15M | 512 | Cheapest end-to-end multimodal pipeline test |
 | Arc-Mini-VL v0.1 | `models/arc-mini` | ~50M | 512 | Low-budget text+image learning experiment |
-| Arc-124M-VL v0.3 | `models/arc-124m-vl` | ~124M | 1024 | Main planned model |
+| Arc-124M-VL v0.3 | `models/arc-124m-vl` | ~124M | 1024 | Main planned multimodal model |
 
 Each model folder is self-contained enough to run its own local smoke tests and RunPod workflows.
 
